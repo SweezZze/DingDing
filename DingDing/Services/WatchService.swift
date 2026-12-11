@@ -77,15 +77,18 @@ final class WatchService {
     }
 
     /// What the UI shows for an event.
-    enum Status { case active, paused, waiting }
+    /// `fixed`: no live data (boxing), alarms ring at the expected time without any veille.
+    enum Status { case active, paused, waiting, fixed }
 
     func status(for eventId: String, store: AppStore) -> Status {
+        if store.summary(for: eventId)?.league.hasLiveData == false { return .fixed }
         if store.watchedEventIds.contains(eventId) { return .active }
         if store.pausedVeille.contains(eventId) { return .paused }
         return .waiting
     }
 
     func needsWatching(_ eventId: String, store: AppStore) -> Bool {
+        guard store.summary(for: eventId)?.league.hasLiveData != false else { return false }
         let pending = store.alarms(forEvent: eventId).contains { !$0.pendingTriggers.isEmpty }
         let over = store.detail(for: eventId)?.isOver ?? false
         return pending && !over

@@ -2,7 +2,7 @@
 
 **L'alarme qui te réveille pile pour ton combat.**
 
-Les soirées UFC et PFL se jouent souvent en pleine nuit en Europe. Le main event peut tomber à 3 h comme à 5 h, selon la vitesse des combats d'avant. DingDing suit la carte en direct et fait sonner une **vraie alarme iOS** (même en mode silencieux) au moment que tu choisis :
+Les soirées UFC, PFL et les grands combats de boxe se jouent souvent en pleine nuit en Europe. Le main event peut tomber à 3 h comme à 5 h, selon la vitesse des combats d'avant. DingDing suit la carte en direct (MMA) et fait sonner une **vraie alarme iOS** (même en mode silencieux) au moment que tu choisis :
 
 - **N combats avant** le tien (1 à 4) ;
 - **au début du combat d'avant** ;
@@ -17,7 +17,8 @@ Les soirées UFC et PFL se jouent souvent en pleine nuit en Europe. Le main even
 
 ## Fonctionnalités
 
-- **Cartes UFC et PFL** à venir, avec photos, palmarès, horaires et heure estimée de chaque combat.
+- **Cartes UFC, PFL et boxe** à venir, avec photos, palmarès, horaires et heure estimée de chaque combat.
+- **Boxe à heure fixe** : aucune source gratuite ne suit la boxe en direct. L'alarme sonne donc à l'heure prévue, que tu peux corriger dans la fiche du combat.
 - **Suivi en direct** : combat en cours, round, chrono et résultats (KO, soumission, décision…).
 - **Veille automatique** : la nuit de l'événement, l'app reste éveillée et suit ESPN toutes les 30 s. Si les combats s'enchaînent plus vite que prévu, l'alarme sonne quand même au bon moment.
 - **Alarme de secours** programmée à l'heure estimée, au cas où iOS couperait l'app.
@@ -83,16 +84,18 @@ Avec un compte développeur payant (99 €/an), l'app reste valable un an.
 |---|---|
 | `Services/ESPNClient.swift` | Lit les cartes et le direct depuis l'API publique (non officielle) d'ESPN |
 | `Logic/TriggerLogic.swift` | Décide quand une alarme doit sonner et estime les horaires (fonctions pures, testées) |
+| `Services/BoxingClient.swift` | Lit les cartes et résultats de boxe depuis [Boxerbook](https://boxerbook.com), et les photos depuis Wikimedia Commons |
+| `Resources/BoxingTimes.json` | Ordre et heures estimées des grandes soirées de boxe, saisis à la main |
 | `Services/WatchService.swift` | La veille : garde l'app éveillée, interroge ESPN, met à jour la Live Activity |
 | `Services/AlarmScheduler.swift` | Les vraies alarmes, via AlarmKit |
 | `Services/AppStore.swift` | L'état de l'app (événements, alarmes, favoris), sauvegardé sur l'iPhone |
 | `DingDingWidgets/` | La Live Activity (écran verrouillé et Dynamic Island) |
 
-Aucune donnée ne quitte ton iPhone. La seule connexion est vers ESPN.
+Aucune donnée ne quitte ton iPhone. Les seules connexions vont vers ESPN (MMA), Boxerbook (boxe), et Wikidata / Wikimedia Commons (photos des boxeurs).
 
 ## Avertissement
 
-Projet perso, sans lien avec l'UFC, le PFL ou ESPN. Les données viennent d'une API ESPN publique mais non documentée, qui peut changer sans prévenir. Garde une alarme classique en plus pour les soirées qui comptent vraiment 😉
+Projet perso, sans lien avec l'UFC, le PFL, ESPN ou Boxerbook. Données de boxe : [Boxerbook](https://boxerbook.com). Les données MMA viennent d'une API ESPN publique mais non documentée, qui peut changer sans prévenir. Garde une alarme classique en plus pour les soirées qui comptent vraiment 😉
 
 ## Licence
 

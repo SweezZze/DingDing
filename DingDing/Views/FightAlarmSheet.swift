@@ -12,7 +12,9 @@ struct FightAlarmSheet: View {
     @State private var loaded = false
     @State private var deleted = false
 
-    private var canSetAlarm: Bool { fight.state == .scheduled || fight.state == .live }
+    private var canSetAlarm: Bool { (fight.state == .scheduled || fight.state == .live) && !(isFixed && detail.isOver) }
+    /// Boxing: alarms at the expected time, no live data.
+    private var isFixed: Bool { !detail.summary.league.hasLiveData }
 
     var body: some View {
         let starts = store.estimatedStarts(for: detail)
@@ -34,6 +36,7 @@ struct FightAlarmSheet: View {
                             .padding(14)
                             .dingCard(cornerRadius: 16)
                     } else {
+                        if isFixed, let start = starts[fight.id] { timeEditor(start) }
                         SectionHeader(title: "Me réveiller…", trailing: selection.isEmpty ? nil : "\(selection.count) choisie\(selection.count > 1 ? "s" : "")")
                         VStack(spacing: 0) {
                             let kinds = TriggerKind.all
@@ -45,7 +48,9 @@ struct FightAlarmSheet: View {
                         .padding(.vertical, 4)
                         .dingCard()
 
-                        Text("Coche autant de moments que tu veux. C'est une vraie alarme : elle sonne même en mode silencieux. Une alarme de secours est aussi programmée à l'heure estimée, au cas où.")
+                        Text(isFixed
+                             ? "C'est une vraie alarme : elle sonne même en mode silencieux et même si DingDing est fermée. Elle suit les heures prévues, pas le direct."
+                             : "Coche autant de moments que tu veux. C'est une vraie alarme : elle sonne même en mode silencieux. Une alarme de secours est aussi programmée à l'heure estimée, au cas où.")
                             .font(.caption)
                             .foregroundStyle(.secondary)
                             .padding(.horizontal, 6)
@@ -178,6 +183,31 @@ struct FightAlarmSheet: View {
         .padding(.horizontal, 4)
     }
 
+    /// Boxing: lets the user type the announced ring walk time.
+    private func timeEditor(_ start: Date) -> some View {
+        VStack(alignment: .leading, spacing: 8) {
+            DatePicker(selection: Binding(
+                get: { store.estimatedStarts(for: detail)[fight.id] ?? start },
+                set: { store.setFightTime($0, fightId: fight.id, eventId: detail.id) }
+            ), displayedComponents: [.date, .hourAndMinute]) {
+                Label("Heure du combat", systemImage: "clock.fill")
+                    .font(.subheadline.weight(.semibold))
+            }
+            HStack {
+                Text(store.fightTimes[fight.id] == nil ? "Estimée. Corrige-la si l'heure officielle est annoncée." : "Corrigée par toi.")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                Spacer()
+                if store.fightTimes[fight.id] != nil {
+                    Button("Rétablir") { store.setFightTime(nil, fightId: fight.id, eventId: detail.id) }
+                        .font(.caption.weight(.semibold))
+                }
+            }
+        }
+        .padding(14)
+        .dingCard(cornerRadius: 16)
+    }
+
     // MARK: - Timeline of triggers
 
     private func timelineRow(_ kind: TriggerKind, position: Int, starts: [String: Date], alarm: FightAlarm?,
@@ -203,7 +233,7 @@ struct FightAlarmSheet: View {
             switch kind {
             case .fightsBefore: return "Début de \(referenceFight?.label ?? "—")"
             case .endOfPrevious: return "Fin de \(referenceFight?.label ?? "—")"
-            case .startOfFight: return "Les combattants sont dans la cage"
+            case .startOfFight: return isFixed ? "Entrée des boxeurs" : "Les combattants sont dans la cage"
             }
         }()
         let line = Color.white.opacity(0.12)
@@ -252,7 +282,7 @@ struct FightAlarmSheet: View {
                         Text("≈ \(estimate.dingTime)")
                             .font(.subheadline.weight(.bold).monospacedDigit())
                             .foregroundStyle(selected ? .white : .secondary)
-                        if selected, let backup = trigger?.backupDate {
+                        if selected, !isFixed, let backup = trigger?.backupDate {
                             Label(backup.dingTime, systemImage: "shield.lefthalf.filled")
                                 .font(.caption2.monospacedDigit())
                                 .foregroundStyle(.tertiary)

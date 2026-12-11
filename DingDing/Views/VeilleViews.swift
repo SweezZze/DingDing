@@ -10,6 +10,15 @@ struct VeilleSummary {
     @MainActor
     init(eventIds: Set<String>, store: AppStore) {
         let watch = WatchService.shared
+        // Boxing needs no veille: only talk about it when nothing else is waiting.
+        let live = eventIds.filter { watch.status(for: $0, store: store) != .fixed }
+        if live.isEmpty, !eventIds.isEmpty {
+            status = .fixed
+            title = "Alarme programmée"
+            subtitle = "Boxe : sonne à l'heure prévue, même si DingDing est fermée"
+            return
+        }
+        let eventIds = live
         let statuses = eventIds.map { watch.status(for: $0, store: store) }
         if statuses.contains(.active) {
             status = .active
@@ -37,6 +46,7 @@ struct VeilleSummary {
         case .active: .gold
         case .paused: .orange
         case .waiting: .secondary
+        case .fixed: .green
         }
     }
 
@@ -45,6 +55,7 @@ struct VeilleSummary {
         case .active: "moon.zzz.fill"
         case .paused: "pause.circle.fill"
         case .waiting: "moon"
+        case .fixed: "checkmark.circle.fill"
         }
     }
 }
@@ -265,6 +276,12 @@ struct VeilleInfoSheet: View {
                             text: "La soirée s'affiche sur l'écran verrouillé et dans la Dynamic Island.")
                 }
 
+                Section("Et la boxe ?") {
+                    InfoRow(symbol: "clock.fill", color: League.boxing.color,
+                            title: "Pas de suivi en direct",
+                            text: "Aucune source gratuite ne suit la boxe en direct. L'alarme sonne donc à l'heure prévue, sans veille. Tu peux corriger l'heure d'un combat dans sa fiche.")
+                }
+
                 Section("Pour que ça marche à coup sûr") {
                     InfoRow(symbol: "battery.100percent.bolt", color: .green,
                             title: "Laisse l'iPhone en charge", text: nil)
@@ -294,6 +311,7 @@ struct VeilleInfoSheet: View {
         switch WatchService.shared.status(for: event.id, store: store) {
         case .active: return "En veille · \(event.date.dingDayTime)"
         case .paused: return "En pause · seule l'alarme de secours sonnera"
+        case .fixed: return "Heure fixe · \(event.date.dingDayTime)"
         case .waiting: return "Démarrera seule · \(event.date.dingDayTime)"
         }
     }

@@ -11,7 +11,12 @@ struct FighterAvatar: View {
             if let url = fighter?.headshotURL {
                 AsyncImage(url: url) { phase in
                     if let image = phase.image {
-                        image.resizable().scaledToFill().offset(y: size * 0.08)
+                        if fighter?.hasCutout == true {
+                            image.resizable().scaledToFill().offset(y: size * 0.08)
+                        } else {
+                            // Ordinary photo: the face is near the top.
+                            image.resizable().scaledToFill().frame(width: size, height: size, alignment: .top)
+                        }
                     } else {
                         placeholder
                     }
@@ -33,6 +38,11 @@ struct FighterAvatar: View {
     }
 }
 
+extension Fighter {
+    /// ESPN headshots have a transparent background, Wikimedia photos don't.
+    var hasCutout: Bool { headshotURL?.host()?.contains("espncdn") == true }
+}
+
 struct LeagueBadge: View {
     var league: League
     var body: some View {
@@ -40,7 +50,7 @@ struct LeagueBadge: View {
             .font(.caption2.weight(.heavy))
             .padding(.horizontal, 6)
             .padding(.vertical, 2)
-            .background(league == .ufc ? Color.ding : Color.blue, in: RoundedRectangle(cornerRadius: 4))
+            .background(league.color, in: RoundedRectangle(cornerRadius: 4))
             .foregroundStyle(.white)
     }
 }

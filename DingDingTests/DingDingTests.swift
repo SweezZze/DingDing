@@ -200,3 +200,56 @@ final class SimulationTests: XCTestCase {
         XCTAssertTrue(end.isOver)
     }
 }
+
+final class BoxingTests: XCTestCase {
+    private func cards() throws -> [EventDetail] {
+        let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "boxing_schedule", withExtension: "json"))
+        return try BoxingParser.parseSchedule(Data(contentsOf: url), announced: BoxingParser.announcedTimes)
+    }
+
+    func testSmallShowsAreSkipped() throws {
+        XCTAssertEqual(try cards().count, 2)   // Cardiff and Belfast, not the Madrid club shows
+    }
+
+    func testAnnouncedCard() throws {
+        let card = try XCTUnwrap(cards().first { $0.id == "box-11873" })
+        XCTAssertEqual(card.summary.name, "Fury vs Joshua")
+        XCTAssertEqual(card.fights.count, 12)
+        let main = try XCTUnwrap(card.fights.last)
+        XCTAssertTrue(main.isMainEvent && main.isTitleFight)
+        XCTAssertEqual(main.startTime, ESPNParser.date("2026-12-12T01:00Z"))
+        XCTAssertEqual(card.fights[10].label, "Wilder vs Bakole")
+        XCTAssertEqual(main.fighters.first?.wikidataId, "Q1000592")
+        XCTAssertEqual(card.segments.map(\.key), ["undercard", "main"])
+        XCTAssertFalse(card.isLive)
+    }
+
+    func testUnknownOrderIsChronological() throws {
+        let card = try XCTUnwrap(cards().first { $0.id != "box-11873" })
+        let times = card.fights.compactMap(\.startTime)
+        XCTAssertEqual(times, times.sorted())
+        XCTAssertEqual(card.fights.last?.label, "Ball vs Cacace")
+    }
+
+    func testRingTimesNeverMove() throws {
+        let card = try XCTUnwrap(cards().first { $0.id == "box-11873" })
+        let main = try XCTUnwrap(card.fights.last)
+        // Even hours later, the estimate must not slide forward (the alarm would never ring).
+        let starts = TriggerLogic.estimatedStarts(for: card, now: .distantFuture)
+        XCTAssertEqual(starts[main.id], main.startTime)
+        XCTAssertEqual(TriggerLogic.estimatedDate(of: .fightsBefore(1), fightId: main.id, in: card, starts: starts),
+                       ESPNParser.date("2026-12-12T00:00Z"))
+    }
+
+    func testResults() throws {
+        let json = #"{"bouts":[{"id":192176,"winner":"a","method":"UD","round":null,"a":{"id":1,"name":"Tyson Fury"},"b":{"id":13936,"name":"Anthony Joshua"}}]}"#
+        let result = try BoxingParser.parseResults(Data(json.utf8))["box-192176"]
+        XCTAssertEqual(result?.winnerId, "box-1")
+        XCTAssertEqual(result?.method, "Décision unanime")
+    }
+
+    func testOldSettingsStillLoad() throws {
+        let old = #"{"antiSpoiler":false,"leagues":["pfl","ufc"],"favoriteTriggers":[{"fightsBefore":{"_0":1}}],"backupMarginMinutes":10,"backupEnabled":true}"#
+        XCTAssertNil(try JSONDecoder().decode(AppSettings.self, from: Data(old.utf8)).knownLeagues)
+    }
+}

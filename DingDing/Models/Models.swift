@@ -3,14 +3,19 @@ import Foundation
 enum League: String, Codable, CaseIterable, Identifiable, Hashable {
     case ufc
     case pfl
+    case boxing
 
     var id: String { rawValue }
     var displayName: String {
         switch self {
         case .ufc: "UFC"
         case .pfl: "PFL"
+        case .boxing: "Boxe"
         }
     }
+
+    /// ESPN follows MMA live. Boxing has no live source: its alarms ring at the expected time.
+    var hasLiveData: Bool { self != .boxing }
 }
 
 struct EventSummary: Codable, Identifiable, Hashable {
@@ -41,6 +46,8 @@ struct Fighter: Codable, Hashable, Identifiable {
     var country: String?
     var headshotURL: URL?
     var flagURL: URL?
+    /// Boxers only: used to find their photo on Wikimedia Commons.
+    var wikidataId: String?
 
     var lastName: String {
         name.split(separator: " ").dropFirst().joined(separator: " ").nonEmpty ?? name
@@ -70,6 +77,8 @@ struct Fight: Codable, Identifiable, Hashable {
     var clock: String?
     var statusDetail: String?
     var result: FightResult?
+    /// Expected start (boxing only: no live data to estimate it from).
+    var startTime: Date?
 
     var label: String {
         fighters.map(\.lastName).joined(separator: " vs ")
@@ -140,6 +149,7 @@ struct EventDetail: Codable, Hashable, Identifiable {
     var isLive: Bool { fights.contains { $0.state == .live } || (summary.state == "in") }
     var isOver: Bool {
         let active = activeFights
+        if !summary.league.hasLiveData, summary.state == "post" { return true }
         return !active.isEmpty && active.allSatisfy { $0.state == .finished }
     }
 }
@@ -248,13 +258,17 @@ struct FavoriteFighter: Codable, Hashable, Identifiable {
 
 struct AppSettings: Codable, Hashable {
     var antiSpoiler: Bool = false
-    var leagues: Set<League> = [.ufc, .pfl]
+    var leagues: Set<League> = [.ufc, .pfl, .boxing]
     var favoriteTriggers: [TriggerKind] = [.fightsBefore(1)]
     /// Backup alarm rings this many minutes before the estimated time.
     var backupMarginMinutes: Int = 10
     var backupEnabled: Bool = true
     /// Event pinned at the top of the home screen (nil = next event).
     var pinnedEventId: String?
+    /// Leagues this install already knows about: a new one is switched on once, after an update.
+    var knownLeagues: Set<League>?
+    /// Optional free Boxerbook key (boxing cards).
+    var boxerbookKey: String?
 }
 
 extension String {

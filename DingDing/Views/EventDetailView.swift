@@ -96,6 +96,22 @@ struct EventDetailView: View {
                         .padding(.top, 4)
                 }
 
+                if !detail.summary.league.hasLiveData, !detail.isOver {
+                    HStack(alignment: .top, spacing: 12) {
+                        Image(systemName: "clock.fill").foregroundStyle(tint).frame(width: 28)
+                        VStack(alignment: .leading, spacing: 2) {
+                            Text("Heures prévues, pas de direct").font(.subheadline.weight(.bold))
+                            Text("En boxe, l'alarme sonne à l'heure prévue. Si la soirée prend du retard, elle sonnera en avance. L'ordre de l'undercard peut aussi changer.")
+                                .font(.caption)
+                                .foregroundStyle(.secondary)
+                        }
+                        Spacer(minLength: 0)
+                    }
+                    .padding(14)
+                    .dingCard(cornerRadius: 16, tint: tint)
+                    .padding(.top, 4)
+                }
+
                 ForEach(detail.segments.reversed(), id: \.key) { segment in
                     SectionHeader(title: segment.name, trailing: segment.start.dingTime)
                     VStack(spacing: 0) {
@@ -114,7 +130,19 @@ struct EventDetailView: View {
                     .dingCard()
                 }
 
-                Label("Touche un combat pour régler une alarme. Les heures « ≈ » sont estimées et s'affinent en direct pendant la soirée.", systemImage: "hand.tap")
+                if !detail.summary.league.hasLiveData {
+                    Link(destination: URL(string: "https://boxerbook.com")!) {
+                        Label("Données : Boxerbook · Photos : Wikimedia Commons", systemImage: "link")
+                            .font(.caption)
+                            .foregroundStyle(.secondary)
+                    }
+                    .padding(.horizontal, 6)
+                    .padding(.top, 10)
+                }
+
+                Label(detail.summary.league.hasLiveData
+                      ? "Touche un combat pour régler une alarme. Les heures « ≈ » sont estimées et s'affinent en direct pendant la soirée."
+                      : "Touche un combat pour régler une alarme ou corriger son heure.", systemImage: "hand.tap")
                     .font(.footnote)
                     .foregroundStyle(.secondary)
                     .padding(.horizontal, 6)

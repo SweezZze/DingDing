@@ -19,6 +19,8 @@ final class AppStore {
     /// Events whose veille the user paused by hand (never auto-restarted).
     var pausedVeille: Set<String> = []
     var simulation: Simulation.Session?
+    /// Start times corrected by hand (boxing), by fight id.
+    var fightTimes: [String: Date] = [:]
 
     // MARK: Runtime
     var isLoading = false
@@ -37,6 +39,10 @@ final class AppStore {
     init(preview: Bool = false) {
         isPreview = preview
         if !preview { load() }
+        // Switch on the leagues added by an update (once: the user can turn them off).
+        let known = settings.knownLeagues ?? [.ufc, .pfl]
+        settings.leagues.formUnion(Set(League.allCases).subtracting(known))
+        settings.knownLeagues = Set(League.allCases)
     }
 
     // MARK: - Queries
@@ -114,24 +120,36 @@ final class AppStore {
     }
 
     func estimatedStarts(for detail: EventDetail) -> [String: Date] {
-        TriggerLogic.estimatedStarts(for: detail, now: Date(), observedStarts: observedStarts)
+        var starts = TriggerLogic.estimatedStarts(for: detail, now: Date(), observedStarts: observedStarts)
+        if !detail.summary.league.hasLiveData {
+            for id in starts.keys { if let corrected = fightTimes[id] { starts[id] = corrected } }
+        }
+        return starts
+    }
+
+    /// The time that matters for an event: main card for MMA, main event for boxing.
+    func keyTime(of event: EventSummary, detail: EventDetail?) -> Date {
+        if !event.league.hasLiveData, let detail, let main = detail.activeFights.last, let time = estimatedStarts(for: detail)[main.id] { return time }
+        return detail?.segments.last?.start ?? event.date
     }
 
     // MARK: - Refresh
 
-    func refreshAll() async {
+    func refreshAll(force: Bool = false) async {
         guard !isLoading else { return }
         isLoading = true
         defer { isLoading = false }
         var fresh: [EventSummary] = []
         var failures: [String] = []
-        for league in League.allCases where settings.leagues.contains(league) {
+        for league in League.allCases where settings.leagues.contains(league) && league.hasLiveData {
             do {
                 fresh += try await client.upcomingEvents(league: league)
             } catch {
                 failures.append("\(league.displayName) : \(error.localizedDescription)")
             }
         }
+        let boxing = await loadBoxing(force: force, failures: &failures)
+        fresh += boxing.map(\.summary)
         if failures.isEmpty || !fresh.isEmpty {
             // Keep events we have alarms on even if ESPN dropped them from the range.
             let alarmEvents = Set(alarms.values.map(\.eventId))
@@ -145,7 +163,7 @@ final class AppStore {
         // Load cards of the next weeks in parallel (needed for favourites and estimates).
         let horizon = Date().addingTimeInterval(120 * 86400)
         let client = self.client
-        let toLoad = events.filter { $0.date < horizon }
+        let toLoad = events.filter { $0.date < horizon && $0.league.hasLiveData }
         await withTaskGroup(of: (String, EventDetail?).self) { group in
             for event in toLoad {
                 group.addTask { (event.id, try? await client.eventDetail(event)) }
@@ -158,6 +176,10 @@ final class AppStore {
                 process(fresh, previous: previous)
             }
         }
+        for detail in boxing {
+            details[detail.id] = detail
+            process(detail, previous: nil)
+        }
         lastRefresh = Date()
         cleanupOldData()
         save()
@@ -169,6 +191,10 @@ final class AppStore {
             return
         }
         guard let summary = summary(for: eventId) else { return }
+        guard summary.league.hasLiveData else {
+            if let detail = details[eventId] { process(detail, previous: nil) }
+            return
+        }
         do {
             let previous = details[eventId]
             let fresh = try await client.eventDetail(summary)
@@ -180,6 +206,106 @@ final class AppStore {
             if !quiet { lastError = error.localizedDescription }
             Log.add("⚠️ Rafraîchissement \(summary.shortName) impossible : \(error.localizedDescription)")
         }
+    }
+
+    // MARK: - Boxing (Boxerbook, no live data)
+
+    private static let boxingFetchKey = "boxingLastFetch"
+    private static let boxingResultsKey = "boxingLastResults"
+    private static let photosKey = "boxerPhotos"
+
+    /// Boxing cards: downloaded at most every 3 h (15 min on pull to refresh) to stay well
+    /// under the free daily quota; the saved cards are used in between and on errors.
+    private func loadBoxing(force: Bool, failures: inout [String]) async -> [EventDetail] {
+        let now = Date()
+        // A card disappears from the "upcoming" list during the night: keep it until the next day.
+        let saved = details.values.filter { $0.summary.league == .boxing && Self.boxingEnd($0) > now.addingTimeInterval(-20 * 3600) }
+        guard settings.leagues.contains(.boxing) else { return Array(saved) }
+        let client = BoxingClient(apiKey: settings.boxerbookKey)
+        let defaults = UserDefaults.standard
+        var cards = Dictionary(uniqueKeysWithValues: saved.map { ($0.id, $0) })
+
+        let age = now.timeIntervalSince1970 - defaults.double(forKey: Self.boxingFetchKey)
+        if age > (force ? 15 * 60 : 3 * 3600) || saved.isEmpty {
+            do {
+                for var card in try await client.upcomingCards() {
+                    if let old = cards[card.id] {
+                        // Never lose a fight that has an alarm, nor a result already known.
+                        let ids = Set(card.fights.map(\.id))
+                        card.fights += old.fights.filter { !ids.contains($0.id) && alarms[$0.id] != nil }
+                        for i in card.fights.indices {
+                            if let known = old.fights.first(where: { $0.id == card.fights[i].id }), known.state == .finished { card.fights[i] = known }
+                        }
+                        card.fights.sort { ($0.startTime ?? $0.segmentStart) < ($1.startTime ?? $1.segmentStart) }
+                        for i in card.fights.indices { card.fights[i].order = i }
+                    }
+                    cards[card.id] = card
+                }
+                defaults.set(now.timeIntervalSince1970, forKey: Self.boxingFetchKey)
+            } catch {
+                failures.append("Boxe : \(error.localizedDescription)")
+                Log.add("⚠️ Cartes de boxe : \(error.localizedDescription)")
+            }
+        }
+
+        // Results, once a card has begun.
+        let waiting = cards.values.contains { $0.summary.date < now && $0.activeFights.contains { $0.state != .finished } }
+        if waiting, now.timeIntervalSince1970 - defaults.double(forKey: Self.boxingResultsKey) > 30 * 60,
+           let results = try? await client.results() {
+            defaults.set(now.timeIntervalSince1970, forKey: Self.boxingResultsKey)
+            for id in cards.keys {
+                for i in cards[id]!.fights.indices {
+                    guard let result = results[cards[id]!.fights[i].id] else { continue }
+                    cards[id]!.fights[i].state = .finished
+                    cards[id]!.fights[i].result = result
+                }
+            }
+        }
+
+        await addBoxerPhotos(&cards)
+        for id in cards.keys where Self.boxingEnd(cards[id]!) < now { cards[id]!.summary.state = "post" }
+        return Array(cards.values)
+    }
+
+    /// The night is considered over 3 h after the expected start of the main event.
+    private static func boxingEnd(_ detail: EventDetail) -> Date {
+        (detail.fights.compactMap(\.startTime).max() ?? detail.summary.date).addingTimeInterval(3 * 3600)
+    }
+
+    private func addBoxerPhotos(_ cards: inout [String: EventDetail]) async {
+        var known = UserDefaults.standard.dictionary(forKey: Self.photosKey) as? [String: String] ?? [:]
+        let wanted = Set(cards.values.flatMap { $0.fights.flatMap { $0.fighters.compactMap(\.wikidataId) } })
+        let missing = wanted.filter { known[$0] == nil }
+        if !missing.isEmpty, let found = await BoxingClient.photos(for: missing.sorted()) {
+            for id in missing { known[id] = found[id]?.absoluteString ?? "" }   // "" = no photo
+            UserDefaults.standard.set(known, forKey: Self.photosKey)
+        }
+        for id in cards.keys {
+            for f in cards[id]!.fights.indices {
+                for b in cards[id]!.fights[f].fighters.indices {
+                    guard let q = cards[id]!.fights[f].fighters[b].wikidataId, let photo = known[q]?.nonEmpty else { continue }
+                    cards[id]!.fights[f].fighters[b].headshotURL = URL(string: photo)
+                }
+            }
+        }
+    }
+
+    /// Corrects the start time of a boxing fight (nil = back to the estimate) and moves its alarms.
+    func setFightTime(_ date: Date?, fightId: String, eventId: String) {
+        fightTimes[fightId] = date
+        guard let detail = detail(for: eventId) else { save(); return }
+        let starts = estimatedStarts(for: detail)
+        for var alarm in alarms.values where alarm.eventId == eventId {
+            for i in alarm.triggers.indices where alarm.triggers[i].firedAt != nil {
+                // Already rung, but the fight was pushed back: ring again at the new time.
+                if let ring = TriggerLogic.estimatedDate(of: alarm.triggers[i].kind, fightId: alarm.id, in: detail, starts: starts), ring > Date() {
+                    alarm.triggers[i].firedAt = nil
+                    alarm.triggers[i].backupDate = nil
+                }
+            }
+            alarms[alarm.id] = alarm
+        }
+        process(detail, previous: nil)
     }
 
     // MARK: - Core: react to a new state of the card
@@ -219,6 +345,21 @@ final class AppStore {
                         alarm.triggers[i].firedAt = now
                     }
                     Log.add("❌ \(alarm.fightLabel) annulé : alarmes supprimées")
+                }
+                alarms[alarm.id] = alarm
+                continue
+            }
+
+            // No live data: the system alarm rings by itself at the expected time, just record it.
+            if !detail.summary.league.hasLiveData {
+                for i in alarm.triggers.indices where alarm.triggers[i].firedAt == nil {
+                    let ring = alarm.triggers[i].backupDate
+                        ?? TriggerLogic.estimatedDate(of: alarm.triggers[i].kind, fightId: alarm.id, in: detail, starts: starts)
+                    if let ring, ring <= now {
+                        alarm.triggers[i].firedAt = ring
+                        alarm.triggers[i].backupAlarmId = nil
+                        alarm.triggers[i].backupDate = nil
+                    }
                 }
                 alarms[alarm.id] = alarm
                 continue
@@ -377,6 +518,7 @@ final class AppStore {
             guard var alarm = alarms[fightId] else { continue }
             let detail = self.detail(for: alarm.eventId)
             let isSim = alarm.eventId.hasPrefix(Simulation.idPrefix)
+            let isFixed = detail?.summary.league.hasLiveData == false
             let watching = watchedEventIds.contains(alarm.eventId) || appIsActive
             let starts = detail.map(estimatedStarts(for:)) ?? [:]
             var changed = false
@@ -384,7 +526,17 @@ final class AppStore {
             for i in alarm.triggers.indices {
                 let trigger = alarm.triggers[i]
                 var desired: Date?
-                if trigger.firedAt == nil, settings.backupEnabled, !isSim, let detail,
+                if isFixed, trigger.firedAt == nil, let detail {
+                    if let current = trigger.backupDate, current <= now {
+                        // Ringing right now: hands off.
+                        if let id = trigger.backupAlarmId { keep.insert(id) }
+                        continue
+                    }
+                    let state = detail.fights.first { $0.id == fightId }?.state
+                    if state == .scheduled, let ring = TriggerLogic.estimatedDate(of: trigger.kind, fightId: fightId, in: detail, starts: starts), ring > now {
+                        desired = ring
+                    }
+                } else if trigger.firedAt == nil, settings.backupEnabled, !isSim, let detail,
                    detail.fights.first(where: { $0.id == fightId })?.state == .scheduled || detail.fights.first(where: { $0.id == fightId })?.state == .live,
                    let estimate = TriggerLogic.estimatedDate(of: trigger.kind, fightId: fightId, in: detail, starts: starts) {
                     desired = TriggerLogic.backupDate(estimate: estimate, marginMinutes: settings.backupMarginMinutes, now: now, watching: watching)
@@ -411,10 +563,11 @@ final class AppStore {
                     continue
                 }
                 AlarmScheduler.cancel(trigger.backupAlarmId)
-                let title = "Secours · " + trigger.kind.alarmReason(for: alarm.fightLabel)
+                let reason = trigger.kind.alarmReason(for: alarm.fightLabel)
+                let title = isFixed ? reason + " (heure prévue)" : "Secours · " + reason
                 // The veille slides the backup forward every poll: don't flood the journal with it.
                 let quiet = trigger.backupDate.map { abs($0.timeIntervalSince(desired)) < 10 * 60 } ?? false
-                if let id = await AlarmScheduler.schedule(at: desired, title: title, fightLabel: alarm.fightLabel, isBackup: true, quiet: quiet) {
+                if let id = await AlarmScheduler.schedule(at: desired, title: title, fightLabel: alarm.fightLabel, isBackup: !isFixed, quiet: quiet) {
                     alarm.triggers[i].backupAlarmId = id
                     alarm.triggers[i].backupDate = desired
                     keep.insert(id)
@@ -502,6 +655,7 @@ final class AppStore {
         }
         events.removeAll { oldEvents.contains($0.id) }
         let knownFights = Set(details.values.flatMap { $0.fights.map(\.id) })
+        fightTimes = fightTimes.filter { knownFights.contains($0.key) }
         observedStarts = observedStarts.filter { knownFights.contains($0.key) }
         if let sim = simulation, Simulation.isOver(sim, now: Date().addingTimeInterval(-3600)) { stopSimulation() }
     }
@@ -519,6 +673,7 @@ final class AppStore {
         var watchedEventIds: Set<String>
         var simulation: Simulation.Session?
         var pausedVeille: Set<String>?
+        var fightTimes: [String: Date]?
     }
 
     private static var fileURL: URL {
@@ -532,7 +687,7 @@ final class AppStore {
         let state = Persisted(events: events, details: details, alarms: alarms, favorites: favorites, settings: settings,
                               observedStarts: observedStarts, dismissedAutoAlarms: dismissedAutoAlarms,
                               watchedEventIds: watchedEventIds, simulation: simulation,
-                              pausedVeille: pausedVeille)
+                              pausedVeille: pausedVeille, fightTimes: fightTimes)
         do {
             let data = try JSONEncoder().encode(state)
             try data.write(to: Self.fileURL, options: .atomic)
@@ -554,6 +709,7 @@ final class AppStore {
         watchedEventIds = state.watchedEventIds
         simulation = state.simulation
         pausedVeille = state.pausedVeille ?? []
+        fightTimes = state.fightTimes ?? [:]
     }
 }
 

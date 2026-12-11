@@ -59,7 +59,7 @@ struct EventsView: View {
                     }
 
                     if let last = store.lastRefresh {
-                        Text("Données ESPN · mises à jour \(last.dingRelative)")
+                        Text("Données ESPN et Boxerbook · mises à jour \(last.dingRelative)")
                             .font(.caption2)
                             .foregroundStyle(.tertiary)
                             .frame(maxWidth: .infinity)
@@ -88,7 +88,7 @@ struct EventsView: View {
             .navigationDestination(for: String.self) { eventId in
                 EventDetailView(eventId: eventId)
             }
-            .refreshable { await store.refreshAll() }
+            .refreshable { await store.refreshAll(force: true) }
             #if DEBUG
             .task { await debugLaunchActions() }
             #endif
@@ -187,6 +187,7 @@ extension League {
         switch self {
         case .ufc: .ding
         case .pfl: Color(red: 0.20, green: 0.45, blue: 1.0)
+        case .boxing: Color(red: 0.10, green: 0.62, blue: 0.42)
         }
     }
 }
@@ -375,7 +376,8 @@ struct FeaturedEventCard: View {
             return fight.round.map { "R\($0)" } ?? "LIVE"
         }
         if live { return "LIVE" }
-        let mainStart = detail?.segments.last?.start ?? event.date
+        let mainStart = keyTime(detail)
+        if !event.league.hasLiveData, mainStart < Date() { return "EN COURS" }
         if mainStart.timeIntervalSinceNow < 20 * 3600 { return mainStart.dingTime }
         return mainStart.formatted(.dateTime.weekday(.abbreviated).day()).uppercased()
     }
@@ -386,10 +388,14 @@ struct FeaturedEventCard: View {
             if let fight = detail?.activeFights.first(where: { $0.state == .live }) { return fight.label }
             return "Entre deux combats"
         }
-        let mainStart = detail?.segments.last?.start ?? event.date
-        if mainStart.timeIntervalSinceNow < 20 * 3600 { return "Main card · " + countdownText(to: mainStart, live: false, over: false).lowercased() }
-        return "Main card \(mainStart.dingTime)"
+        let mainStart = keyTime(detail)
+        let what = event.league.hasLiveData ? "Main card" : "Main event"
+        if mainStart.timeIntervalSinceNow < 20 * 3600 { return what + " · " + countdownText(to: mainStart, live: false, over: false).lowercased() }
+        return "\(what) \(mainStart.dingTime)"
     }
+
+    /// Time shown in the middle: main card for MMA, main event for boxing (one fight matters).
+    private func keyTime(_ detail: EventDetail?) -> Date { store.keyTime(of: event, detail: detail) }
 }
 
 struct Headshot: View {
@@ -400,14 +406,22 @@ struct Headshot: View {
     var body: some View {
         AsyncImage(url: fighter.headshotURL) { phase in
             if let image = phase.image {
-                image.resizable().scaledToFit()
+                if fighter.hasCutout {
+                    image.resizable().scaledToFit()
+                } else {
+                    image.resizable().scaledToFill()
+                        .frame(width: height * 0.8, height: height * 0.95, alignment: .top)
+                        .clipped()
+                        .mask(RadialGradient(colors: [.black, .black, .clear], center: UnitPoint(x: 0.5, y: 0.42),
+                                             startRadius: height * 0.2, endRadius: height * 0.52))
+                }
             } else {
                 Image(systemName: "person.fill")
                     .font(.system(size: height * 0.4))
                     .foregroundStyle(.white.opacity(0.2))
             }
         }
-        .scaleEffect(x: mirrored ? -1 : 1, y: 1)
+        .scaleEffect(x: mirrored && fighter.hasCutout ? -1 : 1, y: 1)
         .frame(maxWidth: .infinity, maxHeight: height, alignment: .bottom)
     }
 }
@@ -495,7 +509,7 @@ struct EventScoreCard: View {
         let live = detail?.isLive == true
         let over = detail?.isOver == true
         let alarmCount = store.alarms(forEvent: event.id).count
-        let mainStart = detail?.segments.last?.start ?? event.date
+        let mainStart = store.keyTime(of: event, detail: detail)
         let names = main?.fighters ?? namesFromTitle
 
         VStack(spacing: 10) {
@@ -527,7 +541,7 @@ struct EventScoreCard: View {
                         Text(mainStart.dingTime)
                             .font(.system(size: 22, weight: .heavy).width(.condensed).monospacedDigit())
                     }
-                    Text(over ? "Terminé" : (live ? "En cours" : "Main card"))
+                    Text(over ? "Terminé" : (live ? "En cours" : (event.league.hasLiveData ? "Main card" : "Main event")))
                         .font(.caption2)
                         .foregroundStyle(.secondary)
                 }

@@ -9,6 +9,7 @@
 /* Begin PBXBuildFile section */
 		092E32207412C444939E76D7 /* AlarmScheduler.swift in Sources */ = {isa = PBXBuildFile; fileRef = 210BAAC9CDDBE43D58034190 /* AlarmScheduler.swift */; };
 		0CE4C43EB9AF447FBFBDB17F /* Assets.xcassets in Resources */ = {isa = PBXBuildFile; fileRef = 12D18BAF70D144DDFED16F0B /* Assets.xcassets */; };
+		115501E52F81543F5286764E /* boxing_schedule.json in Resources */ = {isa = PBXBuildFile; fileRef = 055F912B0D77D8762E2DF882 /* boxing_schedule.json */; };
 		12DBF95802742DBEE621C7E5 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = 7DF3BBDAC3DDC66B257FB0B9 /* Components.swift */; };
 		189367F0273CD5F9B47BE6AA /* EventsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5B1BDC20C071618B3A52AD4F /* EventsView.swift */; };
 		1C726CCACD8395C9089EC77F /* VeilleViews.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9989205FBB351BC1D5AC8BCD /* VeilleViews.swift */; };
@@ -29,11 +30,13 @@
 		A079692E73B3AB9A91A8EFEF /* Log.swift in Sources */ = {isa = PBXBuildFile; fileRef = 335E52586B16EEC5621382EF /* Log.swift */; };
 		A9D510FC483C6F0EF7D77989 /* KeepAlive.swift in Sources */ = {isa = PBXBuildFile; fileRef = 49AF49E762E22E73BFC745E8 /* KeepAlive.swift */; };
 		AF1708FAF0E83AC63C44223B /* Simulation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8199CDCDDD6E1E8BE95E7FBB /* Simulation.swift */; };
+		B94425BCA10DA913107982C6 /* BoxingClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 43B9324291B857C839109769 /* BoxingClient.swift */; };
 		BB41D40FC8FA0CE6EF606D47 /* FightAlarmSheet.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2B679A84AA759DC70055E618 /* FightAlarmSheet.swift */; };
 		BEE2963515E5AD77CD987089 /* AppExpiry.swift in Sources */ = {isa = PBXBuildFile; fileRef = F5E05A6EF5D420DCB224B453 /* AppExpiry.swift */; };
 		BF2AB36FD348C836BD69A16A /* DingDingTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = C7CDA0D1033EE9B4D4B8BAC8 /* DingDingTests.swift */; };
 		C38B2F4536688E7CC2EE0CEA /* SharedActivity.swift in Sources */ = {isa = PBXBuildFile; fileRef = F2D45543CAA6F64EDCDF02C5 /* SharedActivity.swift */; };
 		D5C78A04FFE78BAF80FF518A /* TriggerLogic.swift in Sources */ = {isa = PBXBuildFile; fileRef = 053B56A1DD70F4360D03B75D /* TriggerLogic.swift */; };
+		DBBDF45FAE4332C29ED442FF /* BoxingTimes.json in Resources */ = {isa = PBXBuildFile; fileRef = 58A72FD601383392F736B58F /* BoxingTimes.json */; };
 		ED1334F211F918EF2DB0DD1F /* fightcenter_upcoming.json in Resources */ = {isa = PBXBuildFile; fileRef = B64C729A7EF1031EAB009693 /* fightcenter_upcoming.json */; };
 		EF944228E700E3EB5B13E0AA /* SettingsView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 37ED486D70D7D65F0D38ADF5 /* SettingsView.swift */; };
 		F79DE98A8DAA72140837F657 /* FavoritesView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 20AFE0AB2AB8B54B843FE184 /* FavoritesView.swift */; };
@@ -72,6 +75,7 @@
 
 /* Begin PBXFileReference section */
 		053B56A1DD70F4360D03B75D /* TriggerLogic.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TriggerLogic.swift; sourceTree = "<group>"; };
+		055F912B0D77D8762E2DF882 /* boxing_schedule.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = boxing_schedule.json; sourceTree = "<group>"; };
 		12D18BAF70D144DDFED16F0B /* Assets.xcassets */ = {isa = PBXFileReference; lastKnownFileType = folder.assetcatalog; path = Assets.xcassets; sourceTree = "<group>"; };
 		156217AA44A3C63F4744A112 /* EventDetailView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventDetailView.swift; sourceTree = "<group>"; };
 		1909ED3DDD85145BF06B0160 /* Base.xcconfig */ = {isa = PBXFileReference; lastKnownFileType = text.xcconfig; path = Base.xcconfig; sourceTree = "<group>"; };
@@ -81,9 +85,11 @@
 		2B679A84AA759DC70055E618 /* FightAlarmSheet.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FightAlarmSheet.swift; sourceTree = "<group>"; };
 		335E52586B16EEC5621382EF /* Log.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Log.swift; sourceTree = "<group>"; };
 		37ED486D70D7D65F0D38ADF5 /* SettingsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SettingsView.swift; sourceTree = "<group>"; };
+		43B9324291B857C839109769 /* BoxingClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BoxingClient.swift; sourceTree = "<group>"; };
 		486C52F11A3A2396FE128766 /* DingDingApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DingDingApp.swift; sourceTree = "<group>"; };
 		49AF49E762E22E73BFC745E8 /* KeepAlive.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = KeepAlive.swift; sourceTree = "<group>"; };
 		55893F9607F1AA3EE66D508D /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		58A72FD601383392F736B58F /* BoxingTimes.json */ = {isa = PBXFileReference; lastKnownFileType = text.json; path = BoxingTimes.json; sourceTree = "<group>"; };
 		5B1BDC20C071618B3A52AD4F /* EventsView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventsView.swift; sourceTree = "<group>"; };
 		6146314D6BC715D980048780 /* WatchService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WatchService.swift; sourceTree = "<group>"; };
 		71771C52C302DE51E7DB6E40 /* AppStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = AppStore.swift; sourceTree = "<group>"; };
@@ -148,6 +154,7 @@
 				210BAAC9CDDBE43D58034190 /* AlarmScheduler.swift */,
 				F5E05A6EF5D420DCB224B453 /* AppExpiry.swift */,
 				71771C52C302DE51E7DB6E40 /* AppStore.swift */,
+				43B9324291B857C839109769 /* BoxingClient.swift */,
 				884EBF14CF1D60A69F1A9F37 /* ESPNClient.swift */,
 				49AF49E762E22E73BFC745E8 /* KeepAlive.swift */,
 				335E52586B16EEC5621382EF /* Log.swift */,
@@ -214,6 +221,7 @@
 			isa = PBXGroup;
 			children = (
 				12D18BAF70D144DDFED16F0B /* Assets.xcassets */,
+				58A72FD601383392F736B58F /* BoxingTimes.json */,
 				F22B8583C2AE58CFECF98832 /* Info.plist */,
 			);
 			path = Resources;
@@ -222,6 +230,7 @@
 		CCBBB67315EADC7D0AA77EC1 /* Fixtures */ = {
 			isa = PBXGroup;
 			children = (
+				055F912B0D77D8762E2DF882 /* boxing_schedule.json */,
 				27949B7B290710EF724CD70E /* fightcenter_final.json */,
 				B64C729A7EF1031EAB009693 /* fightcenter_upcoming.json */,
 				7AB61AB87B482F5A7FC2D9F5 /* scoreboard_ufc.json */,
@@ -360,6 +369,7 @@
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
+				115501E52F81543F5286764E /* boxing_schedule.json in Resources */,
 				4C5208F913F434D4DF921D61 /* fightcenter_final.json in Resources */,
 				ED1334F211F918EF2DB0DD1F /* fightcenter_upcoming.json in Resources */,
 				80D7DA5D1C57BEE54596C970 /* scoreboard_ufc.json in Resources */,
@@ -371,6 +381,7 @@
 			buildActionMask = 2147483647;
 			files = (
 				0CE4C43EB9AF447FBFBDB17F /* Assets.xcassets in Resources */,
+				DBBDF45FAE4332C29ED442FF /* BoxingTimes.json in Resources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -393,6 +404,7 @@
 				78F8A7EF4BBA9DD42B1A85CB /* AlarmsView.swift in Sources */,
 				BEE2963515E5AD77CD987089 /* AppExpiry.swift in Sources */,
 				420832766CBBD8C57F74EB47 /* AppStore.swift in Sources */,
+				B94425BCA10DA913107982C6 /* BoxingClient.swift in Sources */,
 				12DBF95802742DBEE621C7E5 /* Components.swift in Sources */,
 				58AFF818F246F6C1DE3C130A /* ContentView.swift in Sources */,
 				4E600B4C9AB7DD00F6AA6CC7 /* DingDingApp.swift in Sources */,

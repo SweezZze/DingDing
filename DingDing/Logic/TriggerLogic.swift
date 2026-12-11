@@ -10,6 +10,8 @@ enum TriggerLogic {
 
     /// Time between the end of a fight and the start of the next one (results + walkouts).
     static let walkoutGap: TimeInterval = 4 * 60
+    /// Same thing in boxing, where ring walks are much longer.
+    static let boxingWalkoutGap: TimeInterval = 10 * 60
     /// Minimum remaining time we assume for a fight in progress.
     static let minRemaining: TimeInterval = 5 * 60
 
@@ -51,6 +53,11 @@ enum TriggerLogic {
         var cursor: Date?
         let active = detail.activeFights
 
+        if !detail.summary.league.hasLiveData {
+            for fight in active { result[fight.id] = fight.startTime ?? fight.segmentStart }
+            return result
+        }
+
         for (index, fight) in active.enumerated() {
             let scheduled = max(fight.segmentStart, cursor ?? fight.segmentStart)
             switch fight.state {
@@ -83,7 +90,8 @@ enum TriggerLogic {
         case .fightsBefore(let n):
             return starts[active[max(pos - n, 0)].id]
         case .endOfPrevious:
-            return pos > 0 ? mine.addingTimeInterval(-walkoutGap) : mine
+            let gap = detail.summary.league.hasLiveData ? walkoutGap : boxingWalkoutGap
+            return pos > 0 ? mine.addingTimeInterval(-gap) : mine
         case .startOfFight:
             return mine
         }

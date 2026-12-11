@@ -29,6 +29,22 @@ struct SettingsView: View {
                     }
                 }
 
+                if store.settings.leagues.contains(.boxing) {
+                    Section {
+                        TextField("Clé Boxerbook (facultatif)", text: Binding(
+                            get: { store.settings.boxerbookKey ?? "" },
+                            set: { store.settings.boxerbookKey = $0.nonEmpty }
+                        ))
+                        .textInputAutocapitalization(.never)
+                        .autocorrectionDisabled()
+                        Link("Obtenir une clé gratuite", destination: URL(string: "https://boxerbook.com/developers")!)
+                    } header: {
+                        Text("Boxe")
+                    } footer: {
+                        Text("Seulement utile si les cartes de boxe ne se chargent plus : sans clé, le quota quotidien est partagé.")
+                    }
+                }
+
                 Section {
                     ForEach(TriggerKind.all) { kind in
                         Toggle(kind.title, isOn: Binding(
@@ -100,7 +116,8 @@ struct SettingsView: View {
                 Section {
                     NavigationLink("Journal") { LogView() }
                     LabeledContent("Version", value: Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?")
-                    LabeledContent("Données", value: "ESPN (non officiel)")
+                    LabeledContent("Données MMA", value: "ESPN (non officiel)")
+                    Link("Données boxe : Boxerbook", destination: URL(string: "https://boxerbook.com")!)
                 }
             }
             .navigationTitle("Réglages")
